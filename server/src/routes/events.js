@@ -2,6 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { CITIES, todayIST } from '../lib/cities.js';
 import { validate } from '../lib/validate.js';
+import { cleanBooking, BOOKING_OPTIONS } from '../lib/bookings.js';
 import { publicEvent, rsvpStatus, icsFor } from '../lib/events.js';
 import { getSpace } from '../lib/spaces.js';
 import { getSite } from '../lib/site.js';
@@ -202,24 +203,15 @@ export function eventRoutes(store) {
     }
   });
 
-  // Space booking (the website shows "coming soon" for now; the API is ready)
+  // Space booking ("Book the space" form on the city pages)
+  r.get('/bookings/options', (req, res) => res.json(BOOKING_OPTIONS));
   r.post('/bookings', formLimit(), async (req, res, next) => {
     try {
-      const { data, errors, ok } = validate(req.body, {
-        city: { required: true, options: Object.keys(CITIES) },
-        name: { required: true, max: 120 },
-        email: { required: true, type: 'email', max: 160 },
-        phone: { required: true, type: 'tel' },
-        organisation: { max: 160 },
-        purpose: { required: true, options: ['Meet & co-create', 'Host an event', 'Workshop / training', 'Focus group', 'Other'] },
-        date: { type: 'date' },
-        people: { type: 'number', min: 1, maxValue: 500 },
-        message: { max: 2000 },
-      });
-      if (data.date && data.date < todayIST()) errors.date = 'Please choose a future date';
-      if (!ok || errors.date) return res.status(400).json({ error: 'Please check the highlighted fields', errors });
-      await bookings.insertOne({ ...data, status: 'new', createdAt: new Date().toISOString() });
-      res.json({ ok: true, message: 'Thank you! Our team will get back to you to confirm the booking.' });
+      const { data, errors, ok } = cleanBooking(req.body);
+      if (!ok) return res.status(400).json({ error: 'Please check the highlighted fields', errors });
+      const now = new Date().toISOString();
+      await bookings.insertOne({ ...data, status: 'pending', createdAt: now, statusAt: now, history: [{ status: 'pending', at: now, by: 'website' }], note: '' });
+      res.json({ ok: true, message: 'Thank you! We have received your request. The PCW team will get back to you to confirm the booking.' });
     } catch (e) {
       next(e);
     }

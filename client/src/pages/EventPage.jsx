@@ -7,6 +7,8 @@ import VideoPlayer from '../components/VideoPlayer.jsx';
 import DocViewer from '../components/DocViewer.jsx';
 import { api, formatDate, timeRange } from '../api.js';
 import { CITIES } from '../cities.js';
+import Tile from '../components/Tile.jsx';
+import { cardDate } from '../components/EventCard.jsx';
 
 const DOC_LABEL = { pdf: 'PDF', doc: 'Word', docx: 'Word', ppt: 'PowerPoint', pptx: 'PowerPoint', link: 'Link' };
 const fileSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n ? `${Math.max(1, Math.round(n / 1024))} KB` : '');
@@ -65,26 +67,22 @@ function MoreVideos({ items }) {
           All videos <span aria-hidden="true">→</span>
         </a>
       </div>
-      <div className="pcw-vids">
+      <div className="pcw-vids pcw-tiles">
         {items.map((v) => (
-          <a key={v.id} className="pcw-vid" href={v.href}>
-            <span className="pcw-vid-photo">
-              {v.image ? <img src={v.image} alt="" loading="lazy" onError={(ev) => (ev.currentTarget.style.visibility = 'hidden')} /> : null}
-              <span className="pcw-vid-play" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="22" height="22">
-                  <path d="M8 5v14l11-7z" fill="currentColor" />
-                </svg>
-              </span>
-            </span>
-            <span className="pcw-vid-body">
-              <small>
-                {[v.source === 'event' ? 'Event video' : 'Video', v.category, CITIES[v.city]?.name].filter(Boolean).join(' · ')}
-                {v.sample && <span className="pcw-sample">Sample</span>}
-              </small>
-              <b>{v.title}</b>
-              {v.date && <span className="pcw-vid-date">{formatDate(v.date)}</span>}
-            </span>
-          </a>
+          <Tile
+            key={v.id}
+            className="pcw-vid"
+            href={v.href}
+            image={v.image}
+            badge={{ kind: 'video', text: v.source === 'event' ? 'Event video' : 'Video' }}
+            kicker={[v.category, CITIES[v.city]?.name].filter(Boolean).join(' · ') || 'Video'}
+            sample={v.sample}
+            title={v.title}
+            action={<span className="pcw-tile-note is-link">Watch now →</span>}
+            date={cardDate(v.date)}
+            past
+            coverDate={v.date}
+          />
         ))}
       </div>
     </section>
@@ -276,7 +274,7 @@ export default function EventPage({ slug }) {
           {data.related.length > 0 && (
             <section className="pcw-wrap pcw-block">
               <h2 className="pcw-h2">More at {city?.name}</h2>
-              <div className="pcw-cards">
+              <div className="pcw-cards pcw-tiles">
                 {data.related.map((x) => (
                   <EventCard key={x.id} event={x} />
                 ))}

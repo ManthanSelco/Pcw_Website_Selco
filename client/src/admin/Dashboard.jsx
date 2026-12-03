@@ -16,6 +16,7 @@ export default function Dashboard() {
     ['Podcasts', s.podcasts, '/admin/recordings?type=podcast'],
     ['Reports', s.reports, '/admin/recordings?type=report'],
     ['Videos', s.videos + s.recordedVideos, '/admin/recordings?type=video'],
+    ['Bookings pending', s.newBookings, '/admin/bookings?tab=pending'],
     ['RSVPs', s.rsvps, '/admin/rsvps'],
     ['Newsletter', s.newsletter, '/admin/newsletter'],
   ];

@@ -138,6 +138,13 @@ export default function Calendar({ events, today, onPick }) {
                     <span className="pcw-mcal-num">{Number(d.slice(8))}</span>
                   )}
                   {list.length > 0 && (
+                    <span className="pcw-mcal-dots" aria-hidden="true">
+                      {list.slice(0, 3).map((e) => (
+                        <i key={e.id} className={`tone-${tone[e.category || 'Events']}`} />
+                      ))}
+                    </span>
+                  )}
+                  {list.length > 0 && (
                     <ul>
                       {list.map((e) => (
                         <li key={e.id} className={col >= 5 ? 'is-right' : ''}>

@@ -116,6 +116,7 @@ const MENU = [
   ['/admin/recordings', 'Recordings'],
   ['/admin/spaces', 'City spaces'],
   ['/admin/rsvps', 'RSVPs'],
+  ['/admin/bookings', 'Space bookings'],
   ['/admin/newsletter', 'Newsletter'],
   ['/admin/faq', 'FAQ'],
   ['/admin/settings', 'Settings'],
@@ -165,7 +166,7 @@ export default function AdminApp() {
     pathname === '/admin/recordings' ? <Recordings /> :
     pathname === '/admin/rsvps' ? <Rsvps /> :
     pathname === '/admin/newsletter' ? <Newsletter /> :
-    pathname === '/admin/bookings' ? <Bookings /> :
+    pathname.startsWith('/admin/bookings') ? <Bookings /> :
     pathname === '/admin/faq' ? <Faq /> :
     pathname === '/admin/settings' ? <Settings /> :
     <Dashboard />;

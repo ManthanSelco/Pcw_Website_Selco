@@ -90,7 +90,24 @@ test('newsletter + bookings', async () => {
   await request(app).post('/api/newsletter').send({ email: 'asha@example.org' }).expect(200);
   await request(app).post('/api/newsletter').send({ email: 'nope' }).expect(400);
   assert.equal(await store.collection('newsletter').count(), 1);
-  await request(app).post('/api/bookings').send({ city: 'guwahati', name: 'Mina', email: 'm@x.org', phone: '9876543210', purpose: 'Host an event', date: fut(10) }).expect(200);
+  const base = { city: 'guwahati', name: 'Mina', email: 'm@x.org', phone: '9876543210', organisation: 'Org', date: fut(10), startTime: '10:00', endTime: '13:00', accessibility: 'No', contactPrefs: ['Contact me via email'], details: 'Monthly meet' };
+  // everything is required
+  const empty = await request(app).post('/api/bookings').send({}).expect(400);
+  for (const k of ['city', 'name', 'email', 'phone', 'organisation', 'purpose', 'date', 'startTime', 'endTime', 'accessibility', 'contactPrefs', 'details']) assert.ok(empty.body.errors[k], k);
+  // purpose-specific questions
+  const ev = await request(app).post('/api/bookings').send({ ...base, purpose: 'Host an event', people: 80, equipment: [] }).expect(400);
+  assert.ok(ev.body.errors.people && ev.body.errors.eventType && ev.body.errors.equipment);
+  const oth = await request(app).post('/api/bookings').send({ ...base, purpose: 'Host an event', people: 30, eventType: 'Other', equipment: ['Other'], accessibility: 'Yes' }).expect(400);
+  assert.ok(oth.body.errors.eventTypeOther && oth.body.errors.equipmentOther && oth.body.errors.accessibilityDetails);
+  const time = await request(app).post('/api/bookings').send({ ...base, purpose: 'Cowork in the space', people: '1-2', endTime: '09:00' }).expect(400);
+  assert.ok(time.body.errors.endTime);
+  await request(app).post('/api/bookings').send({ ...base, purpose: 'Host an event', people: 30, eventType: 'Workshop', equipment: ['Seating', 'Sound system'] }).expect(200);
+  await request(app).post('/api/bookings').send({ ...base, purpose: 'Cowork in the space', people: '3-4', equipment: ['Seating'] }).expect(200);
+  const all = await store.collection('bookings').find({});
+  assert.equal(all.length, 2);
+  assert.ok(all.every((b) => b.status === 'pending' && b.createdAt && b.history.length === 1));
+  assert.deepEqual(all.find((b) => b.purpose === 'Cowork in the space').equipment, []);
+  assert.ok((await request(app).get('/api/bookings/options').expect(200)).body.purposes.length === 3);
 });
 
 test('admin: needs login, wrong password refused', async () => {
@@ -154,8 +171,17 @@ test('admin: image upload, newsletter, bookings, password', async () => {
   assert.equal((await agent.get('/api/admin/newsletter').expect(200)).body.subscribers.length, 1);
   assert.match((await agent.get('/api/admin/newsletter.csv').expect(200)).text, /asha@example.org/);
   const bk = (await agent.get('/api/admin/bookings').expect(200)).body.bookings[0];
-  await agent.patch(`/api/admin/bookings/${bk._id}`).send({ status: 'confirmed' }).expect(200);
+  assert.equal(bk.status, 'pending');
+  const done = (await agent.patch(`/api/admin/bookings/${bk._id}`).send({ status: 'done', note: 'Called on phone' }).expect(200)).body;
+  assert.equal(done.status, 'done');
+  assert.equal(done.note, 'Called on phone');
+  assert.equal(done.history.length, 2);
+  assert.ok(done.statusAt);
   await agent.patch(`/api/admin/bookings/${bk._id}`).send({ status: 'weird' }).expect(400);
+  assert.equal((await agent.get('/api/admin/stats').expect(200)).body.newBookings, 1);
+  const csv = (await agent.get('/api/admin/bookings.csv').expect(200)).text;
+  assert.match(csv, /Done/);
+  assert.match(csv, /Seating; Sound system|Sound system; Seating/);
 
   await agent.post('/api/admin/password').send({ current: 'nope', next: 'NewPass123' }).expect(400);
   await agent.post('/api/admin/password').send({ current: 'Pcw@2026', next: 'NewPass123' }).expect(200);

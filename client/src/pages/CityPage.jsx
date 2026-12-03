@@ -8,7 +8,7 @@ import CitySpace from '../components/CitySpace.jsx';
 import Pager, { PER_PAGE } from '../components/Pager.jsx';
 import { api } from '../api.js';
 import { CITIES } from '../cities.js';
-import { useSite } from '../site.js';
+import BookingModal from '../components/BookingModal.jsx';
 import { scrollToId } from '../motion.js';
 import '../styles/pages.css';
 
@@ -80,7 +80,6 @@ export default function CityPage({ cityKey }) {
   const [upPage, setUpPage] = useState(1);
   const [pastPage, setPastPage] = useState(1);
   const [pastOrder, setPastOrder] = useState('new'); // new = newest first, old = oldest first
-  const { bookingUrl } = useSite();
 
   const load = useCallback(() => {
     setError('');
@@ -178,7 +177,7 @@ export default function CityPage({ cityKey }) {
             <h2 className="pcw-h2">Upcoming events</h2>
             {upcoming.length ? (
               <>
-                <div className="pcw-cards">
+                <div className="pcw-cards pcw-tiles">
                   {pageOf(upcoming, upPage).map((e) => (
                     <EventCard key={e.id} event={e} onRsvp={rsvp} />
                   ))}
@@ -213,7 +212,7 @@ export default function CityPage({ cityKey }) {
             </div>
             {past.length ? (
               <>
-                <div className="pcw-cards">
+                <div className="pcw-cards pcw-tiles">
                   {pageOf(past, pastPage).map((e) => (
                     <EventCard key={e.id} event={e} />
                   ))}
@@ -242,13 +241,14 @@ export default function CityPage({ cityKey }) {
           <p>
             Host a workshop, a meeting or a community event at the PCW space in {city.name}. Fill in the booking form and the PCW team will get back to you.
           </p>
-          <a className="pcw-pill pcw-pill-green" href={bookingUrl} target="_blank" rel="noopener noreferrer">
-            Booking form <span aria-hidden="true">↗</span>
-          </a>
+          <button type="button" className="pcw-pill pcw-pill-green" onClick={() => setModal({ kind: 'book' })}>
+            Booking form
+          </button>
         </div>
       </section>
 
       {modal?.kind === 'rsvp' && <RsvpModal event={modal.event} onClose={close} />}
+      {modal?.kind === 'book' && <BookingModal cityKey={cityKey} cityName={city.name} onClose={close} />}
     </SiteChrome>
   );
 }

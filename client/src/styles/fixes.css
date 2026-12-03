@@ -27,3 +27,58 @@
     font-size: 16px;
   }
 }
+
+/* Footer: Webflow's two link columns are too wide for 480-600px screens (small tablets,
+   big phones) and pushed the page sideways. One column there, like on phones. */
+@media (min-width: 480px) and (max-width: 600px) {
+  .grid-four_col {
+    grid-template-columns: minmax(0, 1fr);
+    grid-column-gap: 40px;
+    grid-row-gap: 40px;
+  }
+}
+.grid-four_col > * {
+  min-width: 0;
+}
+
+/* Footer newsletter: Webflow gives the email box a fixed minimum width (287px, 340px below
+   992px) that spilled out of the footer column on many screens. It now fits its column. */
+.form {
+  max-width: 100%;
+}
+.form .div-block-8 {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 340px;
+}
+.form .text-field {
+  min-width: 0;
+  width: 100%;
+}
+.form .submit-button {
+  flex: none;
+}
+
+/* Webflow's empty CMS placeholder images (the partner logos are their background images) are not
+   shown on the original Webflow site either: they stay 0 x 0. Keep it that way in every browser. */
+img[src*='placeholder.60f9b1840c'] {
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Footer on desktop: the third column is empty, the newsletter (last) column was too narrow for
+   the email box + button. Give the newsletter the room instead. */
+@media (min-width: 992px) {
+  .grid-four_col {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.3fr) minmax(320px, 1.7fr);
+  }
+}
+
+/* Webflow sets --size--line-height--md-2 to 0px, used by .heading-1 on phones (<480px): the
+   heading box had no height and the reveal animation hid it (Contact us, FAQ, Privacy, Terms).
+   Use the same line height as on desktop. */
+@media screen and (max-width: 479px) {
+  .heading-1 {
+    line-height: var(--size--line-height--md, 100%);
+  }
+}

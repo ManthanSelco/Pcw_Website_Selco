@@ -3,6 +3,8 @@ import SiteChrome from '../components/SiteChrome.jsx';
 import DocViewer from '../components/DocViewer.jsx';
 import { api, formatDate, ytThumb } from '../api.js';
 import { CITIES } from '../cities.js';
+import Tile from '../components/Tile.jsx';
+import { cardDate } from '../components/EventCard.jsx';
 import '../styles/pages.css';
 
 // Recordings (like BIC "Watch / Listen / Read"): Podcasts, Reports, Videos.
@@ -115,73 +117,49 @@ function sourceName(item) {
 }
 
 function Card({ item, tab, onPlay }) {
-  const [img, setImg] = useState(cover(item));
   const label = actionLabel(item);
   // reports open in the document viewer on this page; videos / podcasts in the player
   const playable = PLAYABLE.includes(item.media?.kind) || (item.type === 'report' && !!item.link);
-  const open = (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey) return; // ctrl/cmd-click still opens a new tab
-    if (!item.link) return e.preventDefault();
-    if (playable) {
-      e.preventDefault();
-      onPlay(item);
-    }
-  };
-  const linkProps = item.link
-    ? { href: item.link, target: playable ? undefined : '_blank', rel: playable ? undefined : 'noopener noreferrer', onClick: open }
-    : null;
-  const Wrap = linkProps ? 'a' : 'div';
+  const kind = item.type === 'report' ? 'report' : item.type === 'podcast' ? 'podcast' : 'video';
+  const open = () => onPlay(item);
+  const action = label ? (
+    <a
+      className="pcw-tile-btn is-ghost pcw-rec-action"
+      href={item.link}
+      onClick={(e) => {
+        if (!playable || e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        open();
+      }}
+      {...(playable ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
+      aria-label={`${label}: ${item.title}`}
+    >
+      {label} <span aria-hidden="true">{playable ? '→' : '↗'}</span>
+    </a>
+  ) : (
+    <span className="pcw-tile-note">Link coming soon</span>
+  );
   return (
-    <article id={`rec-${item.slug}`} className="pcw-rec-card">
-      <Wrap className="pcw-rec-cover" {...(linkProps || {})} aria-label={linkProps && label ? `${label}: ${item.title}` : undefined}>
-        {img ? (
-          <img
-            src={img}
-            alt=""
-            loading="lazy"
-            onError={() => setImg(img !== item.image && item.image ? item.image : '')}
-          />
-        ) : (
-          <span className="pcw-rec-placeholder">
-            <span className="pcw-rec-badge">{tab.one}</span>
-            <span>PCW · Platform for Collective Wisdom</span>
-          </span>
-        )}
-        {playable && item.type !== 'report' && (
-          <span className="pcw-rec-play" aria-hidden="true">
-            <svg viewBox="0 0 48 48" width="48" height="48">
-              <circle cx="24" cy="24" r="24" fill="#ff5c39" />
-              <path d="M19 15l15 9-15 9z" fill="#feffe8" />
-            </svg>
-          </span>
-        )}
-      </Wrap>
-      <div className="pcw-rec-body">
-        <p className="pcw-rec-eyebrow">
-          {[item.category || tab.one, CITIES[item.city]?.name].filter(Boolean).join(' · ')}
-          {item.sample && <span className="pcw-sample">Sample</span>}
-        </p>
-        <h3 className="pcw-rec-title">
-          {item.number && <span className="pcw-rec-num">{item.number}.</span>} {item.title}
-        </h3>
-        {item.speakers && <p className="pcw-rec-line">{item.speakers}</p>}
-        {item.media?.uploaded && (
-          <p className="pcw-rec-file">
-            {[fileKind(item), mb(item.fileSize)].filter(Boolean).join(' · ')}
-          </p>
-        )}
-        <div className="pcw-rec-foot">
-          {item.date && <span className="pcw-rec-date">{formatDate(item.date)}</span>}
-          {label ? (
-            <a className="pcw-rec-action" {...linkProps}>
-              {label} <span aria-hidden="true">{playable ? '→' : '↗'}</span>
-            </a>
-          ) : (
-            <span className="pcw-rec-soon">Link coming soon</span>
-          )}
-        </div>
-      </div>
-    </article>
+    <Tile
+      className="pcw-rec-card"
+      id={`rec-${item.slug}`}
+      href={item.link || undefined}
+      onOpen={playable ? open : undefined}
+      external={!playable}
+      image={cover(item)}
+      fallbackImage={item.image && item.image !== cover(item) ? item.image : ''}
+      badge={{ kind, text: kind === 'report' && item.media?.uploaded ? `Report · ${fileKind(item)}` : tab.one }}
+      kicker={[item.category || tab.one, CITIES[item.city]?.name].filter(Boolean).join(' · ')}
+      sample={item.sample}
+      title={item.number ? `${item.number}. ${item.title}` : item.title}
+      titleLabel={label ? `${label}: ${item.title}` : undefined}
+      line={item.speakers}
+      meta={item.media?.uploaded ? [fileKind(item), mb(item.fileSize)].filter(Boolean).join(' · ') : ''}
+      action={action}
+      date={cardDate(item.date)}
+      placeholderLabel={tab.one}
+      coverDate={item.date || undefined}
+    />
   );
 }
 
@@ -314,7 +292,7 @@ export default function RecordingsPage() {
           {data &&
             (list.length ? (
               <>
-                <div className="pcw-rec-grid">
+                <div className="pcw-rec-grid pcw-tiles">
                   {list.slice(0, shownCount).map((x) => (
                     <Card key={x.id} item={x} tab={tab} onPlay={setPlaying} />
                   ))}

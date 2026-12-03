@@ -1178,3 +1178,104 @@ body.adm-body {
 .adm-report-chip small {
   overflow-wrap: anywhere;
 }
+
+/* ---------- space bookings ---------- */
+.adm-bks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+.adm-bk {
+  background: #fff;
+  border: 1.5px solid var(--line);
+  border-left: 6px solid #e0b43a;
+  border-radius: 14px;
+  padding: 16px 18px;
+}
+.adm-bk.is-confirmed { border-left-color: var(--pink); }
+.adm-bk.is-done { border-left-color: #3f9a6b; }
+.adm-bk.is-declined { border-left-color: #b9b9b0; opacity: 0.85; }
+.adm-bk-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.adm-bk-who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.adm-bk-who b { font-size: 17px; }
+.adm-bk-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.adm-bk-status select {
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  padding: 0 10px;
+  font: inherit;
+  background: #fff;
+}
+.adm-bk-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.adm-bk-toggle {
+  margin-top: 8px;
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+}
+.adm-bk-body {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.adm-bk-body dl {
+  margin: 0 0 12px;
+  display: grid;
+  gap: 6px;
+}
+.adm-bk-row {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 14px;
+}
+.adm-bk-row dt { font-weight: 700; color: var(--g); }
+.adm-bk-row dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.adm-bk-hist { margin: 0; padding-left: 18px; }
+.adm-bk-body textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: inherit;
+}
+.adm-bk-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+@media (max-width: 600px) {
+  .adm-bk-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .adm-bk-status { width: 100%; }
+  .adm-bk-status select { flex: 1; }
+}

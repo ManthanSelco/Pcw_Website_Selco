@@ -287,11 +287,11 @@ button.pcw-mcal-num:focus-visible {
     display: inline;
   }
 }
-/* tablets and phones: the programme list is the calendar */
+/* tablets and phones: a small month grid (dots for events, tap a day) + the programme list */
+.pcw-mcal-dots {
+  display: none;
+}
 @media (max-width: 860px) {
-  .pcw-mcal {
-    display: none;
-  }
   .pcw-mcal-bar {
     gap: 10px;
     margin-bottom: 12px;
@@ -311,9 +311,69 @@ button.pcw-mcal-num:focus-visible {
   .pcw-prog .pcw-mcal-today {
     margin-top: 8px;
   }
+  .pcw-mcal {
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .pcw-mcal-head > div {
+    padding: 9px 2px;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+  }
+  .pcw-mcal-day {
+    min-height: 54px;
+    padding: 6px 2px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .pcw-mcal-day ul {
+    display: none; /* titles are in the list below */
+  }
+  .pcw-mcal-num {
+    margin: 0;
+    min-width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+  button.pcw-mcal-num::after {
+    /* the whole day is the tap target */
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .pcw-mcal-dots {
+    display: flex;
+    gap: 3px;
+  }
+  .pcw-mcal-dots i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--tone, var(--pcw-green));
+    box-shadow: 0 0 0 1px rgba(29, 61, 46, 0.35);
+  }
+  .pcw-mcal + .pcw-prog {
+    margin-top: 18px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .pcw-mcal-pop {
     transition: none !important;
+  }
+}
+
+/* the cream category colour would vanish on the cream days: use green there */
+.pcw-mcal-ev.tone-cream::before,
+.pcw-mcal-dots i.tone-cream {
+  background: var(--pcw-green);
+}
+
+/* touch screens with the big calendar (tablets): bigger day buttons */
+@media (pointer: coarse) and (min-width: 861px) {
+  .pcw-mcal-num {
+    min-width: 40px;
+    height: 40px;
   }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useAdmin } from './AdminApp.jsx';
+import { useAdmin, Link } from './AdminApp.jsx';
 
 const DEFAULT_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLScu0Rj-afE8XjFxZjLldXBF4JNQ0GywJl329n9rbpgaVySreg/viewform';
 
@@ -58,31 +58,13 @@ export default function Settings() {
         <h1>Settings</h1>
       </div>
 
-      <form className="adm-card adm-form adm-narrow" onSubmit={save} noValidate>
+      <div className="adm-card adm-form adm-narrow">
         <h2>“Book the space” form</h2>
-        <p className="adm-muted">Every “Book the space” button on the Bangalore and Guwahati pages opens this form in a new tab.</p>
-        {url === null ? (
-          <div className="adm-loading" />
-        ) : (
-          <>
-            <div className={`adm-field is-wide ${err ? 'has-error' : ''}`}>
-              <label>
-                <span className="adm-label">Google Form link</span>
-                <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/forms/…" inputMode="url" />
-              </label>
-              {err ? <span className="adm-field-error">{err}</span> : <span className="adm-hint">Leave empty to use the default PCW booking form.</span>}
-            </div>
-            <div className="adm-row">
-              <button className="adm-btn adm-btn-primary" disabled={busy}>
-                {busy ? 'Saving…' : 'Save link'}
-              </button>
-              <a className="adm-btn adm-btn-ghost" href={url || DEFAULT_FORM} target="_blank" rel="noreferrer">
-                Open form ↗
-              </a>
-            </div>
-          </>
-        )}
-      </form>
+        <p className="adm-muted">
+          The “Book the space” button on the Bangalore and Guwahati pages now opens the website’s own booking form (the Google Form is no longer used). Requests
+          appear in <Link to="/admin/bookings">Space bookings</Link> with the date, time and status.
+        </p>
+      </div>
 
       <form className="adm-card adm-form adm-narrow" onSubmit={saveSeo} noValidate>
         <h2>Google and AI search (SEO / AEO)</h2>

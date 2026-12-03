@@ -73,6 +73,16 @@
     transform: rotate(180deg);
   }
 }
+/* touch screens wide enough for the top menu (tablets, touch laptops): first tap opens it */
+.pcw-nav-dd.is-open .pcw-nav-dd-menu {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+.pcw-nav-dd.is-open .pcw-nav-caret {
+  transform: rotate(180deg);
+}
 /* keyboard: tabbing into the item opens its menu */
 .pcw-nav-dd:focus-within .pcw-nav-dd-menu {
   opacity: 1;
@@ -90,5 +100,146 @@
   .pcw-nav-dd-menu,
   .pcw-nav-caret {
     transition: none !important;
+  }
+}
+
+/* Phone menu: Recordings / Bangalore / Guwahati open their pages below (tap the arrow) */
+.pcw-mdd {
+  width: 100%;
+}
+.pcw-mdd-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pcw-mdd-row > a {
+  flex: 1;
+}
+.pcw-mdd-toggle {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color--primary--off-white, #feffe8);
+  cursor: pointer;
+  opacity: 0.85;
+}
+.pcw-mdd-toggle svg {
+  transition: transform 0.2s ease;
+}
+.pcw-mdd-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.pcw-mdd-toggle:focus-visible {
+  outline: 3px solid var(--color--secondary--pink, #ffb1bb);
+  outline-offset: 2px;
+}
+.pcw-mdd-menu {
+  display: flex;
+  flex-direction: column;
+  margin: 2px 0 10px 14px;
+  padding-left: 14px;
+  border-left: 2px solid var(--color--secondary--pink, #ffb1bb);
+}
+.pcw-mdd-menu[hidden] {
+  display: none;
+}
+.pcw-mdd-menu a {
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  padding: 10px 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--color--primary--off-white, #feffe8) !important;
+  font-size: 16px;
+  opacity: 0.85;
+  text-decoration: none;
+}
+.pcw-mdd-menu a:active,
+.pcw-mdd-menu a:focus-visible {
+  color: var(--color--secondary--pink, #ffb1bb) !important;
+  opacity: 1;
+}
+
+/* Webflow shows the phone menu only up to 479px; between 480 and 991px (big phones turned sideways,
+   tablets) the full top menu was squeezed into the pink bar. Use the phone menu there too.
+   Only the navbar is changed (other "d-md-none" phone sections of the home page stay as they are). */
+@media (min-width: 480px) and (max-width: 991px) {
+  .navbar {
+    padding-left: 26px;
+    padding-right: 26px;
+    top: 0;
+  }
+  .navbar .header_contaiber {
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 20px;
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .navbar .nav-menu {
+    display: none !important;
+  }
+  .navbar .nav-menu.d-md-none.mobile-show {
+    grid-column-gap: 20px;
+    grid-row-gap: 20px;
+    flex-flow: column;
+    justify-content: flex-start;
+    align-items: flex-start;
+    width: 100%;
+    display: flex !important;
+  }
+  .navbar .hamburger-wrapper.d-md-none {
+    grid-column-gap: 6px;
+    grid-row-gap: 6px;
+    z-index: 99;
+    width: 34px;
+    display: flex;
+    flex-flow: column;
+    position: relative;
+  }
+  .navbar .hamburgercontent {
+    grid-column-gap: 20px;
+    grid-row-gap: 20px;
+    background-color: var(--color--primary--green);
+    flex-flow: column;
+    justify-content: flex-start;
+    align-items: flex-start;
+    width: 100%;
+    height: 100dvh;
+    padding-top: 80px;
+    padding-left: 40px;
+    padding-right: 40px;
+    display: flex;
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform: translateX(-100%);
+    overflow-y: auto;
+  }
+  .navbar .hamburgercontent.active {
+    transform: translateX(0%);
+  }
+  .navbar .hamburgercontent .w-nav-link {
+    color: var(--color--primary--off-white, #feffe8);
+    font-size: 18px;
+    margin-left: 0;
+    margin-right: 0;
+  }
+  .navbar .hamburgercontent .nav-menu {
+    text-align: left;
+  }
+}
+/* the phone menu can be long (open sections): let it scroll */
+@media (max-width: 479px) {
+  .navbar .hamburgercontent {
+    overflow-y: auto;
+    padding-bottom: 40px;
   }
 }

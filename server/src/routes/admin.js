@@ -12,7 +12,7 @@ import { getSite, cleanSite } from '../lib/site.js';
 import { getFaq, cleanFaq, DEFAULT_FAQ } from '../lib/faq.js';
 import { docNameFromUrl } from '../lib/storage.js';
 
-const BOOKING_STATUSES = ['new', 'contacted', 'confirmed', 'declined'];
+import { BOOKING_STATUSES, STATUS_LABELS, publicBooking, CSV_COLUMNS } from '../lib/bookings.js';
 
 export function adminRoutes(store, auth, { storage }) {
   const events = store.collection('events');
@@ -50,7 +50,7 @@ export function adminRoutes(store, auth, { storage }) {
         rsvps: await rsvps.count(),
         newsletter: await newsletter.count(),
         bookings: await bookings.count(),
-        newBookings: await bookings.count({ status: 'new' }),
+        newBookings: (await bookings.find({})).filter((b) => publicBooking(b).status === 'pending').length,
         podcasts: await recordings.count({ type: 'podcast' }),
         reports: await recordings.count({ type: 'report' }),
         recordedVideos: await recordings.count({ type: 'video' }),
@@ -372,26 +372,49 @@ export function adminRoutes(store, auth, { storage }) {
   r.delete('/newsletter/:id', h(async (req, res) => res.json({ ok: await newsletter.deleteOne({ _id: req.params.id }) })));
 
   // ---------- bookings ----------
-  r.get('/bookings', h(async (req, res) => res.json({ bookings: await bookings.find({}, { sort: { createdAt: -1 } }), statuses: BOOKING_STATUSES })));
+  r.get(
+    '/bookings',
+    h(async (req, res) =>
+      res.json({
+        bookings: (await bookings.find({}, { sort: { createdAt: -1 } })).map(publicBooking),
+        statuses: BOOKING_STATUSES,
+        labels: STATUS_LABELS,
+      })
+    )
+  );
   r.patch(
     '/bookings/:id',
     h(async (req, res) => {
-      if (!BOOKING_STATUSES.includes(req.body?.status)) return res.status(400).json({ error: 'Invalid status' });
-      const b = await bookings.updateOne({ _id: req.params.id }, { status: req.body.status });
-      if (!b) return res.status(404).json({ error: 'Not found' });
-      res.json(b);
+      const old = await bookings.findOne({ _id: req.params.id });
+      if (!old) return res.status(404).json({ error: 'Not found' });
+      const set = {};
+      const now = new Date().toISOString();
+      if (req.body?.status !== undefined) {
+        if (!BOOKING_STATUSES.includes(req.body.status)) return res.status(400).json({ error: 'Invalid status' });
+        const prev = publicBooking(old);
+        if (prev.status !== req.body.status) {
+          set.status = req.body.status;
+          set.statusAt = now;
+          set.history = [...prev.history, { status: req.body.status, at: now, by: req.admin?.username || 'admin' }].slice(-50);
+        }
+      }
+      if (req.body?.note !== undefined) set.note = String(req.body.note).trim().slice(0, 2000);
+      if (!Object.keys(set).length) return res.json(publicBooking(old));
+      set.updatedAt = now;
+      const b = await bookings.updateOne({ _id: req.params.id }, set);
+      res.json(publicBooking(b));
     })
   );
   r.delete('/bookings/:id', h(async (req, res) => res.json({ ok: await bookings.deleteOne({ _id: req.params.id }) })));
   r.get(
     '/bookings.csv',
-    h(async (req, res) =>
-      sendCsv(
-        res,
-        `bookings-${todayIST()}.csv`,
-        toCsv(await bookings.find({}, { sort: { createdAt: 1 } }), ['createdAt', 'city', 'name', 'email', 'phone', 'organisation', 'purpose', 'date', 'people', 'message', 'status'])
-      )
-    )
+    h(async (req, res) => {
+      const rows = (await bookings.find({}, { sort: { createdAt: 1 } })).map((b) => {
+        const x = publicBooking(b);
+        return { ...x, status: STATUS_LABELS[x.status], equipment: (x.equipment || []).join('; '), contactPrefs: (x.contactPrefs || []).join('; ') };
+      });
+      sendCsv(res, `bookings-${todayIST()}.csv`, toCsv(rows, CSV_COLUMNS));
+    })
   );
 
   function sendCsv(res, name, csv) {
