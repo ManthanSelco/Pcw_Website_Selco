@@ -5,6 +5,7 @@ import { seedSamples } from './lib/samples.js';
 import { seedRecordings } from './lib/recordings.js';
 import { createApp } from './app.js';
 import { createStorage } from './lib/storage.js';
+import { createMailer } from './lib/mailer.js';
 
 export async function boot(config) {
   const store = createStore(config);
@@ -24,6 +25,7 @@ export async function boot(config) {
       storageWarning = `S3 bucket "${config.s3.bucket}" is not reachable (${e.name || e.message}). Image uploads will fail until S3 settings are fixed.`;
     }
   }
-  const app = createApp(store, { ...config, jwtSecret, storage });
-  return { store, app, seeded, storage, storageWarning };
+  const mailer = config.mailer || createMailer();
+  const app = createApp(store, { ...config, jwtSecret, storage, mailer });
+  return { store, app, seeded, storage, storageWarning, mailer };
 }

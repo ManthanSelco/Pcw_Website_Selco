@@ -267,6 +267,20 @@ ${faq.length ? `<h2>Frequently asked questions</h2>${faq.map((x) => `<h3>${esc(x
     return page;
   }
 
+  const bookKey = path.match(/^\/space\/([a-z-]+)\/book$/)?.[1];
+  if (bookKey) {
+    if (!CITIES[bookKey]) return notFound(page, base);
+    const name = CITIES[bookKey].name;
+    Object.assign(page, {
+      title: `Book the PCW space in ${name} | ${SITE_NAME}`,
+      description: clip(`Request the PCW space in ${name} to cowork, host a meeting or host an event. Fill in the booking form and the PCW team will get back to you.`),
+      canonical: `${base}/space/${bookKey}/book`,
+      body: `<h1>Book the space</h1><p>Request the PCW space in ${esc(name)} to cowork, host a meeting or host an event. <a href="/space/${bookKey}">PCW ${esc(name)}</a></p>`,
+    });
+    ld.push(crumbs(base, [{ name, path: `/space/${bookKey}` }, { name: 'Book the space', path: `/space/${bookKey}/book` }]));
+    return page;
+  }
+
   const cityKey = path.match(/^\/space\/([a-z-]+)$/)?.[1];
   if (cityKey) {
     if (!CITIES[cityKey]) return notFound(page, base);

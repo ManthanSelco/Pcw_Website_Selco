@@ -12,9 +12,9 @@ import { getSite, cleanSite } from '../lib/site.js';
 import { getFaq, cleanFaq, DEFAULT_FAQ } from '../lib/faq.js';
 import { docNameFromUrl } from '../lib/storage.js';
 
-import { BOOKING_STATUSES, STATUS_LABELS, publicBooking, CSV_COLUMNS } from '../lib/bookings.js';
+import { BOOKING_STATUSES, STATUS_LABELS, publicBooking, CSV_COLUMNS, findClash, CLASH_MESSAGE } from '../lib/bookings.js';
 
-export function adminRoutes(store, auth, { storage }) {
+export function adminRoutes(store, auth, { storage, mailer }) {
   const events = store.collection('events');
   const rsvps = store.collection('rsvps');
   const newsletter = store.collection('newsletter');
@@ -226,7 +226,10 @@ export function adminRoutes(store, auth, { storage }) {
     '/upload-doc/discard',
     h(async (req, res) => {
       const url = String(req.body?.url || '');
-      const used = (await recordings.find({})).some((x) => x.link === url) || (await events.find({})).some((e) => e.report?.url === url || (e.attachments || []).some((a) => a.url === url));
+      const used =
+        (await recordings.find({})).some((x) => x.link === url) ||
+        (await events.find({})).some((e) => e.report?.url === url || (e.attachments || []).some((a) => a.url === url)) ||
+        (await store.collection('settings').findOne({ _id: 'bookingMail' }))?.attachment?.url === url;
       if (!used) removeDoc(url);
       res.json({ ok: true, removed: !used && !!docNameFromUrl(url) });
     })
@@ -371,6 +374,84 @@ export function adminRoutes(store, auth, { storage }) {
   );
   r.delete('/newsletter/:id', h(async (req, res) => res.json({ ok: await newsletter.deleteOne({ _id: req.params.id }) })));
 
+  // ---------- email ----------
+  r.get('/email', (req, res) => res.json({ enabled: !!mailer?.enabled, host: mailer?.settings.host || '', from: mailer?.settings.from || '', to: mailer?.settings.bookingTo || [] }));
+  r.post(
+    '/email/test',
+    h(async (req, res) => {
+      if (!mailer?.enabled) return res.status(400).json({ error: 'Email is off. Add the SMTP settings in server/.env and restart the website.' });
+      try {
+        await mailer.send({
+          to: mailer.settings.bookingTo,
+          subject: 'PCW website: test email',
+          text: 'This is a test email from the PCW website admin panel. Booking requests will be sent to these addresses.',
+        });
+        res.json({ ok: true, message: `Test email sent to ${mailer.settings.bookingTo.join(', ')}` });
+      } catch (e) {
+        res.status(502).json({ error: `Could not send: ${e.message}` });
+      }
+    })
+  );
+
+  // ---------- booking emails: the document attached to the "accepted" email ----------
+  const settings = store.collection('settings');
+  const getBookingMail = async () => (await settings.findOne({ _id: 'bookingMail' })) || { attachment: null };
+  r.get('/booking-mail', h(async (req, res) => res.json({ attachment: (await getBookingMail()).attachment || null, emailOn: !!mailer?.enabled })));
+  r.put(
+    '/booking-mail',
+    h(async (req, res) => {
+      const a = req.body?.attachment;
+      let attachment = null;
+      if (a) {
+        if (!docNameFromUrl(a.url)) return res.status(400).json({ error: 'Please upload the document again' });
+        if (Number(a.size) > 10 * 1024 * 1024) return res.status(400).json({ error: 'Email attachments must be 10 MB or smaller' });
+        attachment = { url: a.url, name: String(a.name || 'PCW Space booking form').slice(0, 150), size: Number(a.size) || 0 };
+      }
+      const old = (await getBookingMail()).attachment;
+      await settings.updateOne({ _id: 'bookingMail' }, { attachment, updatedAt: new Date().toISOString() }, { upsert: true });
+      if (old?.url && old.url !== attachment?.url) removeDoc(old.url);
+      res.json({ attachment });
+    })
+  );
+
+  async function decide(req, res, status) {
+    const b = await bookings.findOne({ _id: req.params.id });
+    if (!b) return res.status(404).json({ error: 'Not found' });
+    if (!mailer?.enabled) return res.status(400).json({ error: 'Email is off, so the person cannot be told. Add the SMTP settings in server/.env and restart the website.' });
+    let attachment = null;
+    if (status === 'confirmed') {
+      const clash = await findClash(bookings, b, b._id);
+      if (clash) return res.status(409).json({ error: `${CLASH_MESSAGE.split('.')[0]}: ${clash.name} (${clash.startTime}–${clash.endTime}) is already accepted for this slot.` });
+      const doc = (await getBookingMail()).attachment;
+      if (!doc) return res.status(400).json({ error: 'Upload the booking form document in Settings first. It is attached to the "accepted" email.' });
+      const name = docNameFromUrl(doc.url);
+      const content = name && (await storage.readDoc(name));
+      if (!content) return res.status(400).json({ error: 'The booking form document could not be found. Upload it again in Settings.' });
+      const ext = name.split('.').pop();
+      attachment = { filename: /\.[a-z]{3,4}$/i.test(doc.name) ? doc.name : `${doc.name}.${ext}`, content };
+    }
+    try {
+      if (status === 'confirmed') await mailer.bookingAccepted(b, attachment);
+      else await mailer.bookingRejected(b);
+    } catch (e) {
+      return res.status(502).json({ error: `Email could not be sent (${e.message}). Nothing was changed, please try again.` });
+    }
+    const now = new Date().toISOString();
+    const prev = publicBooking(b);
+    const updated = await bookings.updateOne(
+      { _id: b._id },
+      {
+        status,
+        statusAt: now,
+        updatedAt: now,
+        history: [...prev.history, { status, at: now, by: req.admin?.username || 'admin', email: `sent to ${b.email}` }].slice(-50),
+      }
+    );
+    res.json({ ...publicBooking(updated), message: `${status === 'confirmed' ? 'Accepted' : 'Rejected'}. Email sent to ${b.email}` });
+  }
+  r.post('/bookings/:id/accept', h((req, res) => decide(req, res, 'confirmed')));
+  r.post('/bookings/:id/reject', h((req, res) => decide(req, res, 'declined')));
+
   // ---------- bookings ----------
   r.get(
     '/bookings',
@@ -411,7 +492,7 @@ export function adminRoutes(store, auth, { storage }) {
     h(async (req, res) => {
       const rows = (await bookings.find({}, { sort: { createdAt: 1 } })).map((b) => {
         const x = publicBooking(b);
-        return { ...x, status: STATUS_LABELS[x.status], equipment: (x.equipment || []).join('; '), contactPrefs: (x.contactPrefs || []).join('; ') };
+        return { ...x, status: STATUS_LABELS[x.status], equipment: (x.equipment || []).join('; ') };
       });
       sendCsv(res, `bookings-${todayIST()}.csv`, toCsv(rows, CSV_COLUMNS));
     })

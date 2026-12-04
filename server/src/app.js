@@ -86,12 +86,12 @@ export function createApp(store, config) {
   });
 
   app.use('/api/newsletter', newsletterRoutes(store));
-  app.use('/api', eventRoutes(store));
+  app.use('/api', eventRoutes(store, { mailer: config.mailer, siteUrl: config.siteUrl }));
   app.use('/api/admin', (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
   });
-  app.use('/api/admin', adminRoutes(store, makeAuth(store, config.jwtSecret), { storage: config.storage }));
+  app.use('/api/admin', adminRoutes(store, makeAuth(store, config.jwtSecret), { storage: config.storage, mailer: config.mailer }));
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
   // ---------- images uploaded from the admin panel (S3 bucket or data/uploads) ----------

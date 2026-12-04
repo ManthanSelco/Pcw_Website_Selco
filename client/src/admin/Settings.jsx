@@ -1,7 +1,117 @@
 import { useEffect, useState } from 'react';
 import { useAdmin, Link } from './AdminApp.jsx';
+import { DOC_ACCEPT, checkDoc, uploadDoc, fileSize } from './docUpload.js';
 
 const DEFAULT_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLScu0Rj-afE8XjFxZjLldXBF4JNQ0GywJl329n9rbpgaVySreg/viewform';
+
+function EmailStatus() {
+  const { call, notify } = useAdmin();
+  const [mail, setMail] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    call('/api/admin/email').then(setMail).catch(() => setMail({ enabled: false, to: [] }));
+  }, [call]);
+  if (!mail) return null;
+  return (
+    <div className="adm-email">
+      <h3>Booking emails</h3>
+      {mail.enabled ? (
+        <>
+          <p className="adm-muted">
+            Every new request is emailed to <b>{mail.to.join(', ')}</b> from <b>{mail.from}</b>.
+          </p>
+          <button
+            type="button"
+            className="adm-btn"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                notify((await call('/api/admin/email/test', {})).message);
+              } catch (e) {
+                notify(e.message, 'err');
+              }
+              setBusy(false);
+            }}
+          >
+            {busy ? 'Sending…' : 'Send a test email'}
+          </button>
+        </>
+      ) : (
+        <p className="adm-muted">
+          Email is <b>off</b>. Add the SMTP settings (Brevo) in <code>server/.env</code> on the server and restart the website.
+        </p>
+      )}
+    </div>
+  );
+}
+
+const ATTACH_MAX_MB = 10;
+
+function BookingAttachment() {
+  const { call, notify } = useAdmin();
+  const [data, setData] = useState(null);
+  const [pct, setPct] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    call('/api/admin/booking-mail').then(setData).catch(() => setData({ attachment: null }));
+  }, [call]);
+  async function save(attachment) {
+    const r = await call('/api/admin/booking-mail', { attachment }, 'PUT');
+    setData((d) => ({ ...d, attachment: r.attachment }));
+  }
+  async function pick(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    let problem = checkDoc(file);
+    if (!problem && file.size > ATTACH_MAX_MB * 1024 * 1024) problem = `“${file.name}” is ${fileSize(file.size)}. Email attachments must be ${ATTACH_MAX_MB} MB or smaller.`;
+    if (problem) return setErr(problem);
+    setErr('');
+    try {
+      const up = await uploadDoc(file, setPct);
+      await save(up);
+      notify('Document saved');
+    } catch (x) {
+      setErr(x.message);
+    }
+    setPct(null);
+  }
+  if (!data) return null;
+  const a = data.attachment;
+  return (
+    <div className="adm-email">
+      <h3>Document sent with the "Accepted" email</h3>
+      <p className="adm-muted">When you press Accept on a booking, the person gets an email with this document attached (PDF or Word, up to {ATTACH_MAX_MB} MB).</p>
+      {a ? (
+        <p>
+          <b>{a.name}</b> <span className="adm-muted">{fileSize(a.size)}</span>
+        </p>
+      ) : (
+        <p className="adm-error">No document yet. Upload one, otherwise bookings cannot be accepted.</p>
+      )}
+      <div className="adm-row">
+        <label className="adm-btn">
+          {pct != null ? `Uploading… ${pct}%` : a ? 'Replace document' : 'Upload document'}
+          <input type="file" accept={DOC_ACCEPT} hidden onChange={pick} disabled={pct != null} />
+        </label>
+        {a && (
+          <button
+            type="button"
+            className="adm-btn adm-btn-ghost adm-btn-danger"
+            onClick={async () => {
+              await save(null);
+              notify('Document removed');
+            }}
+          >
+            Remove
+          </button>
+        )}
+      </div>
+      {err && <p className="adm-field-error">{err}</p>}
+    </div>
+  );
+}
 
 export default function Settings() {
   const { call, notify, me } = useAdmin();
@@ -64,6 +174,8 @@ export default function Settings() {
           The “Book the space” button on the Bangalore and Guwahati pages now opens the website’s own booking form (the Google Form is no longer used). Requests
           appear in <Link to="/admin/bookings">Space bookings</Link> with the date, time and status.
         </p>
+        <EmailStatus />
+        <BookingAttachment />
       </div>
 
       <form className="adm-card adm-form adm-narrow" onSubmit={saveSeo} noValidate>

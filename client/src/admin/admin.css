@@ -1279,3 +1279,25 @@ body.adm-body {
   .adm-bk-status { width: 100%; }
   .adm-bk-status select { flex: 1; }
 }
+.adm-email {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.adm-email h3 { margin: 0 0 6px; font-size: 16px; }
+.adm-bk-status .adm-btn { min-height: 38px; }
+.adm-bk-hint { margin: 0 0 12px; }
+.adm-bk-select {
+  max-width: 260px;
+  min-height: 40px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  padding: 0 10px;
+  font: inherit;
+  background: #fff;
+}
+.adm-bk .adm-field { margin-bottom: 10px; }
+@media (max-width: 600px) {
+  .adm-bk-status { flex-wrap: wrap; }
+  .adm-bk-status .adm-btn { flex: 1; }
+}

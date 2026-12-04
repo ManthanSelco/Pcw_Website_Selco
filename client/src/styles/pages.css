@@ -2090,3 +2090,69 @@ a.pcw-rec-cover:hover .pcw-rec-play {
     padding: 8px 14px;
   }
 }
+
+/* ---------- Book the space page (/space/<city>/book) ---------- */
+.pcw-book-page {
+  padding: 150px 20px 90px;
+  display: flex;
+  justify-content: center;
+}
+.pcw-book-card {
+  width: min(820px, 100%);
+  background: var(--pcw-cream);
+  color: var(--pcw-green);
+  border-radius: 28px;
+  padding: 40px 44px 40px;
+  box-sizing: border-box;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  box-shadow: 0 1px 0 rgba(32, 92, 64, 0.08), 0 18px 40px -24px rgba(12, 30, 22, 0.35);
+}
+.pcw-book-card h1 {
+  margin: 10px 0 8px;
+  font: 700 clamp(32px, 5vw, 48px)/1.05 'Space Grotesk', system-ui, sans-serif;
+  color: var(--pcw-green);
+}
+.pcw-book-back {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--pcw-green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pcw-book-intro {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: #3e5a4b;
+}
+.pcw-book-form .pcw-modal-done {
+  padding: 24px 0 6px;
+}
+.pcw-book-form > form > .pcw-book-step:first-child {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1.5px solid rgba(32, 92, 64, 0.18);
+}
+@media (max-width: 991px) {
+  .pcw-book-page { padding-top: 120px; }
+}
+@media (max-width: 640px) {
+  .pcw-book-page { padding: 100px 12px 60px; }
+  .pcw-book-card { padding: 26px 18px 26px; border-radius: 22px; }
+  .pcw-book-form .pcw-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .pcw-book-form .pcw-choice { white-space: normal; padding: 8px 14px; }
+}
+.pcw-book-busy {
+  grid-column: 1 / -1;
+  margin: -4px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #fff4d6;
+  color: #5c4200;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.pcw-book-busy.is-clash {
+  background: #fde3dc;
+  color: #9a2a0e;
+}

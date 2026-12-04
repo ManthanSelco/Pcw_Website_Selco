@@ -42,6 +42,11 @@ function localStorage(dir) {
       const name = docNameFromUrl(url);
       if (name) fs.rmSync(path.join(docsDir, name), { force: true });
     },
+    async readDoc(name) {
+      if (!DOC_RE.test(name)) return null;
+      const p = path.join(docsDir, name);
+      return fs.existsSync(p) ? fs.readFileSync(p) : null;
+    },
     async sendDoc(name, res, filename) {
       const p = path.join(docsDir, name);
       if (!DOC_RE.test(name) || !fs.existsSync(p)) return res.status(404).end();
@@ -95,6 +100,16 @@ async function s3Storage(cfg) {
     async removeDoc(url) {
       const name = docNameFromUrl(url);
       if (name) await client.send(new DeleteObjectCommand({ Bucket: cfg.bucket, Key: docKey(name) }));
+    },
+    async readDoc(name) {
+      if (!DOC_RE.test(name)) return null;
+      try {
+        const out = await client.send(new GetObjectCommand({ Bucket: cfg.bucket, Key: docKey(name) }));
+        return Buffer.from(await out.Body.transformToByteArray());
+      } catch (e) {
+        if (e?.name === 'NoSuchKey' || e?.$metadata?.httpStatusCode === 404) return null;
+        throw e;
+      }
     },
     async sendDoc(name, res, filename) {
       if (!DOC_RE.test(name)) return res.status(404).end();

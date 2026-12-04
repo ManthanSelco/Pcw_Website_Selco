@@ -6,7 +6,7 @@ const FIELDS = [
   { name: 'email', label: 'Email', type: 'email', required: true },
   { name: 'phone', label: 'Phone', type: 'tel' },
   { name: 'organisation', label: 'Organisation' },
-  { name: 'people', label: 'How many people (incl. you)?', type: 'number', min: 1, max: 20 },
+  { name: 'people', label: 'How many people (incl. you)?', type: 'select', options: ['1', '2'], required: true },
 ];
 
 export default function RsvpModal({ event, onClose }) {
@@ -18,6 +18,7 @@ export default function RsvpModal({ event, onClose }) {
       submitLabel="Confirm RSVP"
       endpoint="/api/rsvp"
       extra={{ eventId: event.id }}
+      initial={{ people: '1' }}
       onClose={onClose}
     />
   );

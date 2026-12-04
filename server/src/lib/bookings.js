@@ -4,26 +4,28 @@ import { CITIES, todayIST } from './cities.js';
 import { validate } from './validate.js';
 
 export const BOOKING_STATUSES = ['pending', 'confirmed', 'done', 'declined'];
-export const STATUS_LABELS = { pending: 'Pending', confirmed: 'Confirmed', done: 'Done', declined: 'Declined' };
+export const STATUS_LABELS = { pending: 'Pending', confirmed: 'Accepted', done: 'Done', declined: 'Rejected' };
 
 export const PURPOSES = ['Cowork in the space', 'Host a meeting', 'Host an event'];
 export const COWORK_PEOPLE = ['1-2', '3-4', '4+'];
 export const MEETING_PEOPLE = ['2-3', '4-6', '7-10'];
 export const EVENT_MAX_PEOPLE = 50;
+export const AUDIENCES = ['Internal', 'External'];
+export const CONTENT_ACCESS = ['Public', 'Private'];
 export const EVENT_TYPES = ['Workshop', 'Conference', 'Panel discussion', 'Walkthrough / immersive experience', 'Exhibition', 'Other'];
 export const MEETING_EQUIPMENT = ['Whiteboard', 'Projector & screen', 'Interactive screens', 'Microphones & speakers', 'Other', 'None needed'];
 export const EVENT_EQUIPMENT = ['Projector & screen', 'Sound system', 'Microphones', 'Seating', 'Interactive screens', 'High tables', 'Other', 'None needed'];
-export const CONTACT_PREFS = ['Contact me via email', 'Add me to the WhatsApp group for updates'];
 
 export const BOOKING_OPTIONS = {
   purposes: PURPOSES,
+  audiences: AUDIENCES,
+  contentAccess: CONTENT_ACCESS,
   coworkPeople: COWORK_PEOPLE,
   meetingPeople: MEETING_PEOPLE,
   eventMaxPeople: EVENT_MAX_PEOPLE,
   eventTypes: EVENT_TYPES,
   meetingEquipment: MEETING_EQUIPMENT,
   eventEquipment: EVENT_EQUIPMENT,
-  contactPrefs: CONTACT_PREFS,
 };
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -37,6 +39,8 @@ export function cleanBooking(body = {}) {
     phone: { required: true, type: 'tel' },
     organisation: { required: true, max: 160 },
     purpose: { required: true, options: PURPOSES },
+    audience: { required: true, options: AUDIENCES },
+    contentAccess: { required: true, options: CONTENT_ACCESS },
     date: { required: true, type: 'date' },
     startTime: { required: true },
     endTime: { required: true },
@@ -50,11 +54,6 @@ export function cleanBooking(body = {}) {
   if (!errors.startTime && !errors.endTime && data.startTime && data.endTime && data.endTime <= data.startTime) errors.endTime = 'End time must be after the start time';
   if (data.accessibility === 'Yes' && !data.accessibilityDetails) errors.accessibilityDetails = 'Please tell us what you need';
   if (data.accessibility !== 'Yes') data.accessibilityDetails = '';
-
-  // Contact preferences: tick one or both
-  const contact = list(body.contactPrefs).filter((x) => CONTACT_PREFS.includes(x));
-  if (!contact.length) errors.contactPrefs = 'Please choose at least one';
-  data.contactPrefs = contact;
 
   // Questions that depend on the purpose
   data.people = '';
@@ -109,6 +108,25 @@ export function publicBooking(b) {
 }
 
 export const CSV_COLUMNS = [
-  'createdAt', 'status', 'statusAt', 'city', 'name', 'email', 'phone', 'organisation', 'purpose', 'date', 'startTime', 'endTime', 'people',
-  'eventType', 'eventTypeOther', 'equipment', 'equipmentOther', 'accessibility', 'accessibilityDetails', 'contactPrefs', 'details', 'note',
+  'createdAt', 'status', 'statusAt', 'city', 'name', 'email', 'phone', 'organisation', 'purpose', 'audience', 'contentAccess', 'date', 'startTime', 'endTime', 'people',
+  'eventType', 'eventTypeOther', 'equipment', 'equipmentOther', 'accessibility', 'accessibilityDetails', 'details', 'note',
 ];
+
+// A time slot is blocked once a booking for it is accepted (status "confirmed").
+export const BLOCKING_STATUSES = ['confirmed'];
+export const overlaps = (a, b) => a.city === b.city && a.date === b.date && a.startTime < b.endTime && b.startTime < a.endTime;
+
+export async function findClash(collection, slot, exceptId) {
+  const same = await collection.find({ city: slot.city, date: slot.date });
+  return same.find((b) => String(b._id) !== String(exceptId || '') && BLOCKING_STATUSES.includes(b.status) && b.startTime && overlaps(b, slot)) || null;
+}
+
+export async function busySlots(collection, city, date) {
+  const same = await collection.find({ city, date });
+  return same
+    .filter((b) => BLOCKING_STATUSES.includes(b.status) && b.startTime && b.endTime)
+    .map((b) => ({ startTime: b.startTime, endTime: b.endTime }))
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
+export const CLASH_MESSAGE = 'This date and time is already booked. Please choose another date or time.';

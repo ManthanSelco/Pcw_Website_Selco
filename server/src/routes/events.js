@@ -2,7 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { CITIES, todayIST } from '../lib/cities.js';
 import { validate } from '../lib/validate.js';
-import { cleanBooking, BOOKING_OPTIONS } from '../lib/bookings.js';
+import { cleanBooking, BOOKING_OPTIONS, findClash, busySlots, CLASH_MESSAGE } from '../lib/bookings.js';
 import { publicEvent, rsvpStatus, icsFor } from '../lib/events.js';
 import { getSpace } from '../lib/spaces.js';
 import { getSite } from '../lib/site.js';
@@ -18,7 +18,7 @@ const formLimit = () =>
     message: { error: 'Too many requests. Please try again in a few minutes.' },
   });
 
-export function eventRoutes(store) {
+export function eventRoutes(store, { mailer, siteUrl } = {}) {
   const events = store.collection('events');
   const rsvps = store.collection('rsvps');
   const bookings = store.collection('bookings');
@@ -169,7 +169,7 @@ export function eventRoutes(store) {
         email: { required: true, type: 'email', max: 160 },
         phone: { type: 'tel' },
         organisation: { max: 160 },
-        people: { type: 'number', min: 1, maxValue: 20 },
+        people: { type: 'number', min: 1, maxValue: 2 },
       });
       const ev = req.body?.eventId ? await events.findOne({ _id: String(req.body.eventId) }) : null;
       // same email again for the same event: not counted twice, and the person is told so
@@ -183,6 +183,7 @@ export function eventRoutes(store) {
         else if (st === 'full') errors.eventId = 'Sorry, this event is full';
         else if (st === 'link') errors.eventId = 'Please register using the form link on the event page';
         else if (st !== 'open') errors.eventId = 'RSVPs are closed for this event';
+        if (errors.people) errors.people = 'You can RSVP for 1 or 2 people at a time';
         else if (ev.capacity && taken + (data.people || 1) > ev.capacity)
           errors.people = `Only ${ev.capacity - taken} seat${ev.capacity - taken === 1 ? '' : 's'} left`;
       }
@@ -205,12 +206,29 @@ export function eventRoutes(store) {
 
   // Space booking ("Book the space" form on the city pages)
   r.get('/bookings/options', (req, res) => res.json(BOOKING_OPTIONS));
+  // already-booked times for one city and day (shown under the date in the form)
+  r.get('/bookings/busy', async (req, res, next) => {
+    try {
+      const city = String(req.query.city || '');
+      const date = String(req.query.date || '');
+      if (!CITIES[city] || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.json({ slots: [] });
+      res.json({ slots: await busySlots(bookings, city, date) });
+    } catch (e) {
+      next(e);
+    }
+  });
   r.post('/bookings', formLimit(), async (req, res, next) => {
     try {
       const { data, errors, ok } = cleanBooking(req.body);
       if (!ok) return res.status(400).json({ error: 'Please check the highlighted fields', errors });
+      if (await findClash(bookings, data)) return res.status(409).json({ error: CLASH_MESSAGE, errors: { startTime: CLASH_MESSAGE } });
       const now = new Date().toISOString();
       await bookings.insertOne({ ...data, status: 'pending', createdAt: now, statusAt: now, history: [{ status: 'pending', at: now, by: 'website' }], note: '' });
+      // Email the PCW team (does not hold up or fail the request)
+      if (mailer?.enabled) {
+        const base = siteUrl || `${req.protocol}://${req.get('host')}`;
+        mailer.bookingNotice({ ...data, createdAt: now }, base).catch((e) => console.error(`Booking email failed: ${e.message}`));
+      }
       res.json({ ok: true, message: 'Thank you! We have received your request. The PCW team will get back to you to confirm the booking.' });
     } catch (e) {
       next(e);

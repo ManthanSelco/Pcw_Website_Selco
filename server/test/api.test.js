@@ -7,6 +7,10 @@ import request from 'supertest';
 import sharp from 'sharp';
 import { boot } from '../src/boot.js';
 import { youtubeId } from '../src/lib/events.js';
+import { createMailer, mailSettings } from '../src/lib/mailer.js';
+
+const sent = [];
+const mailer = createMailer({ ...mailSettings({}), from: 'support@thepcw.ai' }, { transport: { sendMail: async (m) => sent.push(m) } });
 
 let app, tmp, store, agent;
 const fut = (d) => new Date(Date.now() + 864e5 * d).toISOString().slice(0, 10);
@@ -26,6 +30,7 @@ before(async () => {
     adminUsername: 'admin',
     adminPassword: 'Pcw@2026',
     seedSamples: true,
+    mailer,
   }));
   agent = request.agent(app);
 });
@@ -76,6 +81,8 @@ test('RSVP: saves once, refuses closed / past / full', async () => {
   const b = (await request(app).get('/api/events?city=bangalore')).body;
   const open = b.upcoming.find((e) => e.rsvpStatus === 'open');
   const closed = b.upcoming.find((e) => e.rsvpStatus === 'closed');
+  const three = await request(app).post('/api/rsvp').send({ eventId: open.id, name: 'Ravi', email: 'ravi3@x.org', people: 3 }).expect(400);
+  assert.match(three.body.errors.people, /1 or 2 people/);
   await request(app).post('/api/rsvp').send({ eventId: open.id, name: 'Ravi', email: 'RAVI@x.org', people: 2 }).expect(200);
   await request(app).post('/api/rsvp').send({ eventId: open.id, name: 'Ravi', email: 'ravi@x.org' }).expect(200);
   assert.equal(await store.collection('rsvps').count({ eventId: open.id }), 1);
@@ -90,10 +97,10 @@ test('newsletter + bookings', async () => {
   await request(app).post('/api/newsletter').send({ email: 'asha@example.org' }).expect(200);
   await request(app).post('/api/newsletter').send({ email: 'nope' }).expect(400);
   assert.equal(await store.collection('newsletter').count(), 1);
-  const base = { city: 'guwahati', name: 'Mina', email: 'm@x.org', phone: '9876543210', organisation: 'Org', date: fut(10), startTime: '10:00', endTime: '13:00', accessibility: 'No', contactPrefs: ['Contact me via email'], details: 'Monthly meet' };
+  const base = { city: 'guwahati', name: 'Mina', email: 'm@x.org', phone: '9876543210', organisation: 'Org', audience: 'External', contentAccess: 'Public', date: fut(10), startTime: '10:00', endTime: '13:00', accessibility: 'No', details: 'Monthly meet' };
   // everything is required
   const empty = await request(app).post('/api/bookings').send({}).expect(400);
-  for (const k of ['city', 'name', 'email', 'phone', 'organisation', 'purpose', 'date', 'startTime', 'endTime', 'accessibility', 'contactPrefs', 'details']) assert.ok(empty.body.errors[k], k);
+  for (const k of ['city', 'name', 'email', 'phone', 'organisation', 'purpose', 'audience', 'contentAccess', 'date', 'startTime', 'endTime', 'accessibility', 'details']) assert.ok(empty.body.errors[k], k);
   // purpose-specific questions
   const ev = await request(app).post('/api/bookings').send({ ...base, purpose: 'Host an event', people: 80, equipment: [] }).expect(400);
   assert.ok(ev.body.errors.people && ev.body.errors.eventType && ev.body.errors.equipment);
@@ -105,6 +112,14 @@ test('newsletter + bookings', async () => {
   await request(app).post('/api/bookings').send({ ...base, purpose: 'Cowork in the space', people: '3-4', equipment: ['Seating'] }).expect(200);
   const all = await store.collection('bookings').find({});
   assert.equal(all.length, 2);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(sent.length, 2);
+  assert.deepEqual(sent[0].to, ['chetan.k@selcofoundation.org', 'sharan.n@selcofoundation.org', 'manthan.j@selcofoundation.org']);
+  assert.match(sent[0].subject, /New booking request: Host an event, Guwahati/);
+  assert.equal(sent[0].replyTo.address, 'm@x.org');
+  assert.match(sent[0].html, /Seating, Sound system/);
+  assert.match(sent[0].html, /Content availability<\/td><td[^>]*>Public/);
+  assert.match(sent[0].html, /\/admin\/bookings\?tab=pending/);
   assert.ok(all.every((b) => b.status === 'pending' && b.createdAt && b.history.length === 1));
   assert.deepEqual(all.find((b) => b.purpose === 'Cowork in the space').equipment, []);
   assert.ok((await request(app).get('/api/bookings/options').expect(200)).body.purposes.length === 3);
@@ -179,6 +194,8 @@ test('admin: image upload, newsletter, bookings, password', async () => {
   assert.ok(done.statusAt);
   await agent.patch(`/api/admin/bookings/${bk._id}`).send({ status: 'weird' }).expect(400);
   assert.equal((await agent.get('/api/admin/stats').expect(200)).body.newBookings, 1);
+  assert.equal((await agent.get('/api/admin/email').expect(200)).body.enabled, true);
+  assert.match((await agent.post('/api/admin/email/test').send({}).expect(200)).body.message, /chetan\.k@/);
   const csv = (await agent.get('/api/admin/bookings.csv').expect(200)).text;
   assert.match(csv, /Done/);
   assert.match(csv, /Seating; Sound system|Sound system; Seating/);
@@ -583,4 +600,53 @@ test('event report: optional, shows in Reports + event page, file served, cleane
   assert.ok(!(await request(app).get('/api/recordings?type=report')).body.items.some((x) => x.eventUrl === `/event/${ev.slug}`));
   assert.ok((await request(app).get('/api/events?city=guwahati')).body.past.some((x) => x.slug === ev.slug));
   for (const id of [plain._id, ev._id]) await a.delete(`/api/admin/events/${id}`).expect(200);
+});
+
+test('booking: accept / reject emails, attachment, blocked time slots', async () => {
+  const a = request.agent(app);
+  await a.post('/api/admin/login').send({ username: 'manthan', password: 'Selco@2026' }).expect(200);
+  const day = fut(20);
+  const req = (o) => ({ city: 'bangalore', name: 'Kiran', email: 'kiran@x.org', phone: '9876543210', organisation: 'Org', audience: 'Internal', contentAccess: 'Private', purpose: 'Cowork in the space', people: '1-2', date: day, startTime: '10:00', endTime: '12:00', accessibility: 'No', details: 'x', ...o });
+  await request(app).post('/api/bookings').send(req()).expect(200);
+  await request(app).post('/api/bookings').send(req({ name: 'Leela', email: 'leela@x.org', startTime: '11:00', endTime: '13:00' })).expect(200); // pending does not block
+  const list = (await a.get('/api/admin/bookings').expect(200)).body.bookings.filter((b) => b.date === day);
+  const kiran = list.find((b) => b.name === 'Kiran');
+  const leela = list.find((b) => b.name === 'Leela');
+
+  // accept needs the document first
+  assert.match((await a.post(`/api/admin/bookings/${kiran._id}/accept`).expect(400)).body.error, /Settings/);
+  const docx = Buffer.concat([Buffer.from([0x50, 0x4b, 0x03, 0x04]), Buffer.from('....word/document.xml....')]);
+  const up = (await a.post('/api/admin/upload-doc').attach('file', docx, 'PCW Space form.docx').expect(200)).body;
+  await a.put('/api/admin/booking-mail').send({ attachment: up }).expect(200);
+  assert.equal((await a.get('/api/admin/booking-mail').expect(200)).body.attachment.name, 'PCW Space form.docx');
+  await a.post('/api/admin/upload-doc/discard').send({ url: up.url }).expect(200);
+  assert.equal((await a.post('/api/admin/upload-doc/discard').send({ url: up.url })).body.removed, false);
+
+  sent.length = 0;
+  const acc = (await a.post(`/api/admin/bookings/${kiran._id}/accept`).expect(200)).body;
+  assert.equal(acc.status, 'confirmed');
+  assert.match(acc.history.at(-1).email, /kiran@x.org/);
+  assert.deepEqual(sent[0].to, ['kiran@x.org']);
+  assert.match(sent[0].subject, /next steps/);
+  assert.match(sent[0].text, /return the completed form within 2 days/);
+  assert.equal(sent[0].attachments[0].filename, 'PCW Space form.docx');
+  assert.ok(Buffer.isBuffer(sent[0].attachments[0].content));
+
+  // the slot is now blocked for new requests and for accepting the overlapping one
+  const busy = (await request(app).get(`/api/bookings/busy?city=bangalore&date=${day}`).expect(200)).body.slots;
+  assert.deepEqual(busy, [{ startTime: '10:00', endTime: '12:00' }]);
+  const clash = await request(app).post('/api/bookings').send(req({ name: 'Zed', email: 'z@x.org', startTime: '11:30', endTime: '14:00' })).expect(409);
+  assert.match(clash.body.errors.startTime, /already booked/);
+  await request(app).post('/api/bookings').send(req({ name: 'After', email: 'af@x.org', startTime: '12:00', endTime: '13:00' })).expect(200); // touching is fine
+  await request(app).post('/api/bookings').send(req({ city: 'guwahati', name: 'Other city', email: 'o@x.org' })).expect(200);
+  assert.match((await a.post(`/api/admin/bookings/${leela._id}/accept`).expect(409)).body.error, /Kiran/);
+
+  sent.length = 0;
+  const rej = (await a.post(`/api/admin/bookings/${leela._id}/reject`).expect(200)).body;
+  assert.equal(rej.status, 'declined');
+  assert.deepEqual(sent[0].to, ['leela@x.org']);
+  assert.match(sent[0].subject, /update/);
+  assert.match(sent[0].text, /unable to accept your booking request/);
+  assert.equal(sent[0].attachments, undefined);
+  await request(app).post('/api/admin/bookings/x/accept').expect(401);
 });

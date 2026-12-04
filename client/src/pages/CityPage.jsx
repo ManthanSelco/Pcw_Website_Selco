@@ -8,7 +8,6 @@ import CitySpace from '../components/CitySpace.jsx';
 import Pager, { PER_PAGE } from '../components/Pager.jsx';
 import { api } from '../api.js';
 import { CITIES } from '../cities.js';
-import BookingModal from '../components/BookingModal.jsx';
 import { scrollToId } from '../motion.js';
 import '../styles/pages.css';
 
@@ -241,14 +240,13 @@ export default function CityPage({ cityKey }) {
           <p>
             Host a workshop, a meeting or a community event at the PCW space in {city.name}. Fill in the booking form and the PCW team will get back to you.
           </p>
-          <button type="button" className="pcw-pill pcw-pill-green" onClick={() => setModal({ kind: 'book' })}>
-            Booking form
-          </button>
+          <a className="pcw-pill pcw-pill-green" href={`/space/${cityKey}/book`} target="_blank" rel="noopener">
+            Booking form <span aria-hidden="true">↗</span>
+          </a>
         </div>
       </section>
 
       {modal?.kind === 'rsvp' && <RsvpModal event={modal.event} onClose={close} />}
-      {modal?.kind === 'book' && <BookingModal cityKey={cityKey} cityName={city.name} onClose={close} />}
     </SiteChrome>
   );
 }
