@@ -386,3 +386,16 @@
   border-radius: 2px;
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
 }
+
+/* every button sits at the same height in a row of cards:
+   the action is pushed to the bottom, right above the date */
+.pcw-tile-action {
+  margin-top: auto;
+  padding-top: 18px;
+}
+.pcw-tile-action + .pcw-tile-foot {
+  margin-top: 0;
+}
+.pcw-tile-body > .pcw-tile-action + .pcw-tile-foot:last-child {
+  margin-top: 0;
+}

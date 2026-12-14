@@ -1,0 +1,60 @@
+/* 12-hour time picker (components/TimeSelect.jsx) */
+.pcw-timeselect {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.pcw-timeselect > select {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto !important;
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(32, 92, 64, 0.35);
+  background: #fff;
+  color: #1d2b25;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+.pcw-timeselect > select:focus-visible {
+  outline: 3px solid rgba(255, 177, 187, 0.9);
+  outline-offset: 1px;
+}
+.pcw-timeselect > select[aria-invalid='true'] {
+  border-color: #c2330f;
+}
+.pcw-timeselect > span {
+  font-weight: 700;
+  color: #4b6657;
+}
+.pcw-timeselect-clear {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #4b6657;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.pcw-timeselect-clear:hover {
+  background: rgba(32, 92, 64, 0.1);
+}
+.pcw-timeselect.is-admin > select {
+  min-height: 42px;
+  border-color: var(--line, #d6d3c4);
+}
+/* admin form: smaller side padding so "10", "45" and "AM" fit; wrap start/end when narrow */
+.adm-field .pcw-timeselect > select,
+.pcw-field .pcw-timeselect > select {
+  padding: 0 4px 0 10px;
+  min-width: 62px;
+}
+.adm-two:has(.pcw-timeselect) {
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}

@@ -124,7 +124,8 @@ export default function Tile({
         {(date || time) && (
           <div className="pcw-tile-foot">
             {date && <span className="pcw-tile-date">{date}</span>}
-            {time && <span className="pcw-tile-time">{time}</span>}
+            {/* keep the time line even when empty, so buttons line up across a row */}
+            {time ? <span className="pcw-tile-time">{time}</span> : <span className="pcw-tile-time is-empty" aria-hidden="true">&nbsp;</span>}
           </div>
         )}
       </div>

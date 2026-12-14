@@ -12,6 +12,7 @@ import { getSite, cleanSite } from '../lib/site.js';
 import { getFaq, cleanFaq, DEFAULT_FAQ } from '../lib/faq.js';
 import { docNameFromUrl } from '../lib/storage.js';
 
+import { time12 } from '../lib/mailer.js';
 import { BOOKING_STATUSES, STATUS_LABELS, publicBooking, CSV_COLUMNS, findClash, CLASH_MESSAGE } from '../lib/bookings.js';
 
 export function adminRoutes(store, auth, { storage, mailer }) {
@@ -421,7 +422,7 @@ export function adminRoutes(store, auth, { storage, mailer }) {
     let attachment = null;
     if (status === 'confirmed') {
       const clash = await findClash(bookings, b, b._id);
-      if (clash) return res.status(409).json({ error: `${CLASH_MESSAGE.split('.')[0]}: ${clash.name} (${clash.startTime}–${clash.endTime}) is already accepted for this slot.` });
+      if (clash) return res.status(409).json({ error: `${CLASH_MESSAGE.split('.')[0]}: ${clash.name} (${time12(clash.startTime)} – ${time12(clash.endTime)}) is already accepted for this slot.` });
       const doc = (await getBookingMail()).attachment;
       if (!doc) return res.status(400).json({ error: 'Upload the booking form document in Settings first. It is attached to the "accepted" email.' });
       const name = docNameFromUrl(doc.url);
@@ -492,7 +493,7 @@ export function adminRoutes(store, auth, { storage, mailer }) {
     h(async (req, res) => {
       const rows = (await bookings.find({}, { sort: { createdAt: 1 } })).map((b) => {
         const x = publicBooking(b);
-        return { ...x, status: STATUS_LABELS[x.status], equipment: (x.equipment || []).join('; ') };
+        return { ...x, status: STATUS_LABELS[x.status], startTime: time12(x.startTime), endTime: time12(x.endTime), equipment: (x.equipment || []).join('; ') };
       });
       sendCsv(res, `bookings-${todayIST()}.csv`, toCsv(rows, CSV_COLUMNS));
     })

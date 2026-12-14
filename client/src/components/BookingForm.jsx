@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, formatTime } from '../api.js';
+import TimeSelect from './TimeSelect.jsx';
 
 // "Book the space" form (replaces the old Google Form). Every question is required.
 // Shown on its own page: /space/<city>/book (the city page opens it in a new tab).
@@ -133,7 +134,7 @@ export default function BookingForm({ cityKey, cityName }) {
       const r = await api('/api/bookings', { ...v, city: cityKey });
       setStatus('done');
       setMessage(r.message);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      requestAnimationFrame(() => box.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
     } catch (err) {
       setStatus('idle');
       if (Object.keys(err.errors || {}).length) showErrors(err.errors);
@@ -152,6 +153,17 @@ export default function BookingForm({ cityKey, cityName }) {
       ) : (
         <input id={`pcw-bf-${name}`} value={v[name]} onChange={(e) => set(name, e.target.value)} aria-invalid={!!errors[name]} {...props} />
       )}
+      {errors[name] && <span className="pcw-field-error">{errors[name]}</span>}
+    </div>
+  );
+
+  const timeField = (name, label) => (
+    <div className={`pcw-field ${errors[name] ? 'has-error' : ''}`} id={`pcw-b-${name}`}>
+      <label htmlFor={`pcw-bf-${name}`} id={`pcw-bf-${name}-label`}>
+        {label}
+        <span aria-hidden="true"> *</span>
+      </label>
+      <TimeSelect id={`pcw-bf-${name}`} value={v[name]} onChange={(x) => set(name, x)} invalid={!!errors[name]} />
       {errors[name] && <span className="pcw-field-error">{errors[name]}</span>}
     </div>
   );
@@ -199,8 +211,8 @@ export default function BookingForm({ cityKey, cityName }) {
                 />
               )}
               {field('date', 'Date', { type: 'date', min: todayLocal() }, true)}
-              {field('startTime', 'Start time', { type: 'time' })}
-              {field('endTime', 'End time', { type: 'time' })}
+              {timeField('startTime', 'Start time')}
+              {timeField('endTime', 'End time')}
               {busy.length > 0 && (
                 <p className={`pcw-book-busy is-wide ${clash ? 'is-clash' : ''}`} role="status">
                   Already booked on this day: {busy.map((x) => `${formatTime(x.startTime)} – ${formatTime(x.endTime)}`).join(', ')}.

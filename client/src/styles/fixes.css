@@ -82,3 +82,21 @@ img[src*='placeholder.60f9b1840c'] {
     line-height: var(--size--line-height--md, 100%);
   }
 }
+
+/* Touch screens: give small text links a finger-sized tap area (about 44px)
+   without changing how they look. */
+@media (pointer: coarse), (max-width: 767px) {
+  .footer a.caption,
+  .pcw-policy a,
+  .pcw-book-back {
+    display: inline-block;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    margin-top: -12px;
+    margin-bottom: -12px;
+  }
+  .pcw-policy .pcw-phone-nums a {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+}

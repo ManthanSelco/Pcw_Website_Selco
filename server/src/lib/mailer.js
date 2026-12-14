@@ -63,6 +63,9 @@ function fmtDate(iso) {
   const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   return `${W[d.getUTCDay()]}, ${d.getUTCDate()} ${M[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
+export function time12(t) {
+  return fmtTime(t);
+}
 function fmtTime(t) {
   if (!t) return '';
   const [h, m] = t.split(':').map(Number);

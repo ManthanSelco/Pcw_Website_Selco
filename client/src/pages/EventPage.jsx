@@ -8,10 +8,10 @@ import DocViewer from '../components/DocViewer.jsx';
 import { api, formatDate, timeRange } from '../api.js';
 import { CITIES } from '../cities.js';
 import Tile from '../components/Tile.jsx';
+import ShareEvent from '../components/ShareEvent.jsx';
 import { cardDate } from '../components/EventCard.jsx';
 
 const DOC_LABEL = { pdf: 'PDF', doc: 'Word', docx: 'Word', ppt: 'PowerPoint', pptx: 'PowerPoint', link: 'Link' };
-const fileSize = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n ? `${Math.max(1, Math.round(n / 1024))} KB` : '');
 
 // the event's report (first, marked "Report") + documents attached to the event (agenda, slides…)
 function Documents({ report, items }) {
@@ -42,7 +42,7 @@ function Documents({ report, items }) {
                 </span>
                 <span className="pcw-doc-text">
                   <b>{a.name}</b>
-                  <small>{[a.isReport && 'Report', DOC_LABEL[a.kind] || 'File', fileSize(a.size)].filter(Boolean).join(' · ')}</small>
+                  <small>{[a.isReport && 'Report', DOC_LABEL[a.kind] || 'File'].filter(Boolean).join(' · ')}</small>
                 </span>
                 <span className="pcw-doc-action">View</span>
               </a>
@@ -96,39 +96,6 @@ const STATUS = {
   over: 'This event has ended.',
 };
 
-function Share({ event }) {
-  const [copied, setCopied] = useState(false);
-  const url = window.location.href.split('#')[0];
-  const text = `${event.title} · ${formatDate(event.date)}`;
-  async function share() {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: event.title, text, url });
-        return;
-      } catch {
-        /* cancelled */
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      window.prompt('Copy this link', url);
-    }
-  }
-  return (
-    <>
-      <button className="pcw-pill pcw-pill-outline" onClick={share}>
-        {copied ? 'Link copied' : 'Share'}
-      </button>
-      <a className="pcw-pill pcw-pill-outline" href={`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`} target="_blank" rel="noopener noreferrer">
-        WhatsApp
-      </a>
-    </>
-  );
-}
-
 export default function EventPage({ slug }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -147,6 +114,16 @@ export default function EventPage({ slug }) {
   // jump to the video when the link ends with #watch
   useEffect(() => {
     if (data && window.location.hash === '#watch') setTimeout(() => scrollToId('watch'), 300);
+    // shared RSVP links end in #rsvp: open the form straight away
+    const openFromHash = () => {
+      if (data?.event?.rsvpStatus === 'open' && window.location.hash === '#rsvp') {
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+        setRsvp(true);
+      }
+    };
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
+    return () => window.removeEventListener('hashchange', openFromHash);
   }, [data]);
 
   const e = data?.event;
@@ -222,7 +199,7 @@ export default function EventPage({ slug }) {
                   Add to calendar
                 </a>
               )}
-              <Share event={e} />
+              <ShareEvent event={e} />
             </div>
             {reportOpen && <DocViewer doc={{ url: e.report.url, title: e.report.title, kicker: 'Report' }} onClose={() => setReportOpen(false)} />}
           </section>

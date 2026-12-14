@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import TimeSelect from '../components/TimeSelect.jsx';
 import { useAdmin, Link, ConfirmButton } from './AdminApp.jsx';
 import { formatDate, timeRange, ytThumb } from '../api.js';
 import { DOC_MAX_MB, DOC_ACCEPT, fileSize, checkDoc, uploadDoc } from './docUpload.js';
@@ -434,10 +435,10 @@ function Editor({ initial, meta, onSaved, onCancel }) {
         </Field>
         <div className="adm-field adm-two">
           <Field label="Start time" error={errors.startTime}>
-            <input type="time" value={f.startTime} onChange={(e) => set('startTime', e.target.value)} />
+            <TimeSelect className="is-admin" value={f.startTime} onChange={(x) => set('startTime', x)} />
           </Field>
           <Field label="End time" error={errors.endTime}>
-            <input type="time" value={f.endTime} onChange={(e) => set('endTime', e.target.value)} />
+            <TimeSelect className="is-admin" value={f.endTime} onChange={(x) => set('endTime', x)} />
           </Field>
         </div>
         <Field label="Venue" error={errors.venue} wide>

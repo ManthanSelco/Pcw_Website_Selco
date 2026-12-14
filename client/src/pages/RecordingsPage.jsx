@@ -16,7 +16,6 @@ const TABS = [
 ];
 const PAGE = 12;
 const PLAYABLE = ['youtube', 'vimeo', 'spotify', 'soundcloud', 'apple', 'drive', 'audio', 'video'];
-const mb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n ? `${Math.max(1, Math.round(n / 1024))} KB` : '');
 const fileKind = (item) => (item.fileName || item.link || '').split('.').pop().toUpperCase().replace('DOCX', 'WORD').replace('DOC', 'WORD').replace('PPTX', 'POWERPOINT').replace('PPT', 'POWERPOINT');
 
 function tabFromPath() {
@@ -154,7 +153,6 @@ function Card({ item, tab, onPlay }) {
       title={item.number ? `${item.number}. ${item.title}` : item.title}
       titleLabel={label ? `${label}: ${item.title}` : undefined}
       line={item.speakers}
-      meta={item.media?.uploaded ? [fileKind(item), mb(item.fileSize)].filter(Boolean).join(' · ') : ''}
       action={action}
       date={cardDate(item.date)}
       placeholderLabel={tab.one}
